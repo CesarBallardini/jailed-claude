@@ -1,0 +1,34 @@
+// jailed-claude: the jail's container. Written by jail.ps1; do not edit.
+// Change jail.config.json and run `jail.ps1 init` instead.
+{
+  "name": "jailed-claude",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "remoteUser": "node",
+  "containerUser": "node",
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "mounts": [
+@@MOUNTS@@
+  ],
+  // NET_ADMIN and NET_RAW let the firewall script (run through sudo) set iptables rules.
+  // "no-new-privileges" is not set: it would stop that one sudo call from working.
+  "runArgs": [
+    "--cap-add=NET_ADMIN",
+    "--cap-add=NET_RAW"
+  ],
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": ""
+  },
+  "postStartCommand": "sudo /usr/local/bin/init-firewall.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "ms-python.python"
+      ]
+    }
+  }
+}
