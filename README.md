@@ -1,5 +1,9 @@
 # jailed-claude
 
+[![CI](https://github.com/CesarBallardini/jailed-claude/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CesarBallardini/jailed-claude/actions/workflows/ci.yml?query=branch%3Amain)
+[![Release](https://github.com/CesarBallardini/jailed-claude/actions/workflows/release.yml/badge.svg)](https://github.com/CesarBallardini/jailed-claude/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/CesarBallardini/jailed-claude?sort=semver)](https://github.com/CesarBallardini/jailed-claude/releases/latest)
+
 Run Claude Code and VS Code on Windows inside a jail that can see **only the folders you mount
 on purpose** and reach **only the network hosts you allow**.
 

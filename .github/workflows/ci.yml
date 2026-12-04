@@ -54,9 +54,14 @@ jobs:
         run: ./tests/Install-TestTools.ps1
       - name: Build and test
         # Windows runners cannot run Linux containers; the Linux job runs ShellCheck and
-        # the jail itself.
-        shell: ${{ matrix.shell }}
-        run: ./tests/Invoke-Tests.ps1 -SkipShellCheck
+        # the jail itself. A step's shell cannot come from the matrix, so pwsh starts the
+        # matrix's PowerShell (powershell.exe is 5.1).
+        shell: pwsh
+        env:
+          TEST_SHELL: ${{ matrix.shell }}
+        run: |
+          & $env:TEST_SHELL -NoProfile -ExecutionPolicy Bypass -File ./tests/Invoke-Tests.ps1 -SkipShellCheck
+          exit $LASTEXITCODE
 
   linux:
     name: Linux (tests and a real jail)
