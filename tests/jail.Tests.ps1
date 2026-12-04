@@ -705,13 +705,14 @@ Describe 'functions' {
     Context 'Start-ProcessInJob and Stop-ProcessJob' {
         It 'ends a process the child left running after the child exited' -Skip:($env:OS -ne 'Windows_NT') {
             # Like the CLI's leftover docker.exe: cmd starts ping in the background and exits,
-            # so ping has no living parent. A timeout no other ping uses identifies it. Like
-            # the CLI, which Node takes a while to load, cmd waits before starting anything, so
-            # it is in the job by then (a process cannot join a job once it has exited).
+            # so ping has no living parent. A timeout no other ping uses identifies it. cmd
+            # waits about a second first, as the CLI does while Node loads it: a process can
+            # join a job only while it runs. (On a slow CI runner, compiling the helper type
+            # once took longer than that, when it still happened after the start.)
             $marker = '-w 4321'
             $startInfo = New-Object System.Diagnostics.ProcessStartInfo
             $startInfo.FileName = 'cmd.exe'
-            $startInfo.Arguments = "/d /c `"ping -n 3 127.0.0.1 >nul & start /b ping -n 60 $marker 127.0.0.1 >nul & echo finished`""
+            $startInfo.Arguments = "/d /c `"ping -n 2 127.0.0.1 >nul & start /b ping -n 60 $marker 127.0.0.1 >nul & echo finished`""
             $startInfo.UseShellExecute = $false
             $startInfo.RedirectStandardInput = $true
             $startInfo.RedirectStandardOutput = $true

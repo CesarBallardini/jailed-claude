@@ -1466,14 +1466,15 @@ function Start-ProcessInJob {
     # Scoop) it ends only the shim, orphaning the real docker.exe. On Windows those processes
     # inherit the output pipes of whoever started this script, so a caller capturing its
     # output (Tee-Object, CI, a test) would wait for as long as the container runs.
-    # A process the CLI starts in the first instant, before it joins the job, would escape;
-    # the CLI starts none until Node has loaded it, which takes far longer.
+    # The process joins the job just after it starts; a process it started in that instant
+    # would escape. So everything slow (compiling the helper type, creating the job) happens
+    # first; the CLI starts nothing until Node has loaded it, which takes far longer.
     param([Diagnostics.ProcessStartInfo] $StartInfo)
-    $process = [Diagnostics.Process]::Start($StartInfo)
-    $job = [IntPtr]::Zero
-    if ($script:OnWindows) {
-        if (-not ('JailNative.Job' -as [type])) {
-            Add-Type -Namespace 'JailNative' -Name 'Job' -MemberDefinition @'
+    if (-not $script:OnWindows) {
+        return [pscustomobject]@{ Process = [Diagnostics.Process]::Start($StartInfo); Job = [IntPtr]::Zero }
+    }
+    if (-not ('JailNative.Job' -as [type])) {
+        Add-Type -Namespace 'JailNative' -Name 'Job' -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
 public static extern System.IntPtr CreateJobObject(System.IntPtr lpJobAttributes, string lpName);
 [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
@@ -1483,16 +1484,21 @@ public static extern bool TerminateJobObject(System.IntPtr hJob, uint uExitCode)
 [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
 public static extern bool CloseHandle(System.IntPtr hObject);
 '@
-        }
-        $job = [JailNative.Job]::CreateJobObject([IntPtr]::Zero, $null)
-        if ($job -ne [IntPtr]::Zero -and -not [JailNative.Job]::AssignProcessToJobObject($job, $process.Handle)) {
-            [void][JailNative.Job]::CloseHandle($job)
-            $job = [IntPtr]::Zero
-        }
-        if ($job -eq [IntPtr]::Zero) {
-            Write-Warn ('Could not track the processes the Dev Containers CLI starts; ' +
-                'if a caller capturing this output does not return, end its docker.exe processes.')
-        }
+    }
+    $failure = $null
+    $job = [JailNative.Job]::CreateJobObject([IntPtr]::Zero, $null)
+    if ($job -eq [IntPtr]::Zero) {
+        $failure = "creating a job failed (Windows error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))"
+    }
+    $process = [Diagnostics.Process]::Start($StartInfo)
+    if ($job -ne [IntPtr]::Zero -and -not [JailNative.Job]::AssignProcessToJobObject($job, $process.Handle)) {
+        $failure = "joining the job failed (Windows error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))"
+        [void][JailNative.Job]::CloseHandle($job)
+        $job = [IntPtr]::Zero
+    }
+    if ($failure) {
+        Write-Warn ("Could not track the processes the Dev Containers CLI starts: $failure. If a " +
+            'caller capturing this output does not return, end its docker.exe processes.')
     }
     return [pscustomobject]@{ Process = $process; Job = $job }
 }
