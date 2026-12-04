@@ -19,6 +19,13 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Report a failure as one plain line: PowerShell 7's error view wraps the message to the
+# console's width, which splits it at a different place on every machine.
+trap {
+    [Console]::Error.WriteLine("build failed: $($_.Exception.Message)")
+    exit 1
+}
+
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $sourcePath = Join-Path $root 'src/jail.ps1'

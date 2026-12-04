@@ -21,10 +21,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: No tracked file contains a carriage return
         run: |
-          files="$(git grep -I -l $'\r' || true)"
-          if [ -n "$files" ]; then
-            echo "These files contain CR line endings:"
-            echo "$files"
+          # git's own report; its first column (i/) describes the committed content.
+          bad="$(git ls-files --eol | awk '$1 ~ /^i\/(crlf|mixed)$/')"
+          if [ -n "$bad" ]; then
+            echo "These files are committed with CR line endings:"
+            echo "$bad"
             exit 1
           fi
 
@@ -43,10 +44,13 @@ jobs:
       - name: .gitattributes kept every file LF
         shell: bash
         run: |
-          files="$(git ls-files -z | xargs -0 grep -I -l $'\r' || true)"
-          if [ -n "$files" ]; then
+          # git's own report, not grep: Git for Windows' grep does not see CR reliably.
+          # Its second column (w/) describes the checked-out file.
+          bad="$(git ls-files --eol | awk '$2 ~ /^w\/(crlf|mixed)$/')"
+          if [ -n "$bad" ]; then
             echo "These files were checked out with CR line endings:"
-            echo "$files"
+            echo "$bad"
+            git config --show-origin --get-all core.autocrlf || true
             exit 1
           fi
       - name: Install test tools
