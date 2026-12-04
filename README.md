@@ -187,6 +187,9 @@ is not the account signed in to the desktop. Expect a Windows (UAC) prompt only 
 Desktop has to be installed. Only `-DisableSshAgent` needs an administrator PowerShell; the
 other commands never do.
 
+To do all of this by hand instead, for example on a locked-down machine, follow
+[how-to-manual-install.md](how-to-manual-install.md).
+
 ### 4. Add the jail to the project
 
 ```powershell
