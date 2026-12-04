@@ -1,0 +1,14 @@
+# jailed-claude: hosts the jail may reach, besides GitHub's published ranges.
+# Written by jail.ps1; do not edit. Add a host with `jail.ps1 init -AllowDomain <host>`.
+# Names are resolved once, when the container starts.
+
+# Claude Code: API and login
+api.anthropic.com
+claude.ai
+console.anthropic.com
+platform.claude.com
+
+# Package registries
+registry.npmjs.org
+pypi.org
+files.pythonhosted.org

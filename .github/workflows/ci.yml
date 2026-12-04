@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  line-endings:
+    name: LF line endings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: No tracked file contains a carriage return
+        run: |
+          files="$(git grep -I -l $'\r' || true)"
+          if [ -n "$files" ]; then
+            echo "These files contain CR line endings:"
+            echo "$files"
+            exit 1
+          fi
+
+  windows:
+    name: Windows (${{ matrix.shell }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # powershell is Windows PowerShell 5.1, the one most users have.
+        shell: [powershell, pwsh]
+    steps:
+      - name: Check out the way a Windows user with autocrlf would
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: .gitattributes kept every file LF
+        shell: bash
+        run: |
+          files="$(git ls-files -z | xargs -0 grep -I -l $'\r' || true)"
+          if [ -n "$files" ]; then
+            echo "These files were checked out with CR line endings:"
+            echo "$files"
+            exit 1
+          fi
+      - name: Install test tools
+        shell: pwsh
+        run: ./tests/Install-TestTools.ps1
+      - name: Build and test
+        # Windows runners cannot run Linux containers; the Linux job runs ShellCheck and
+        # the jail itself.
+        shell: ${{ matrix.shell }}
+        run: ./tests/Invoke-Tests.ps1 -SkipShellCheck
+
+  linux:
+    name: Linux (tests and a real jail)
+    runs-on: ubuntu-latest
+    env:
+      DEVCONTAINERS_CLI_VERSION: 0.91.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install test tools
+        shell: pwsh
+        run: ./tests/Install-TestTools.ps1
+      - name: Build and test
+        shell: pwsh
+        run: ./tests/Invoke-Tests.ps1
+      - name: Install the Dev Containers CLI
+        run: npm install -g "@devcontainers/cli@${DEVCONTAINERS_CLI_VERSION}"
+      - name: Add a jail to a fresh project and verify it from inside
+        # Docker Desktop specifics (host.docker.internal, /run/desktop/mnt/host) pass
+        # trivially here; tests/Invoke-LocalTest.ps1 proves them on Windows.
+        run: |
+          project="$RUNNER_TEMP/project"
+          mkdir -p "$project"
+          git -C "$project" init -q
+          pwsh -NoProfile -File dist/jail.ps1 init -Project "$project"
+          pwsh -NoProfile -File "$project/.devcontainer/jail.ps1" test
